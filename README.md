@@ -20,6 +20,7 @@ A browser-based 2D action platformer mashup combining classic *Super Mario* plat
 
 ## 🚀 Running Locally
 
-1. Clone the repository:
-   ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/<repo-name>.git
+Open index.html directly in any modern web browser (Chrome, Firefox, Safari, Edge).
+
+⚠️ Disclaimer
+This is a non-commercial, fan-made parody project created for educational and entertainment purposes. Mario is a trademark of Nintendo, and Spider-Man is a trademark of Marvel Entertainment.
