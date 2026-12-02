@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Spider-Mario: Web-Swinging Hero</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fredoka:wght@500;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0f172a;
+            font-family: 'Fredoka', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .retro-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 1100px;
+            height: 82vh;
+            max-height: 680px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75), 0 0 0 4px #ef4444, 0 0 0 8px #1d4ed8;
+            background: #38bdf8;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Custom Arcade Button Styling */
+        .arcade-btn {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border: 3px solid #fef08a;
+            box-shadow: 0 6px 0 #7f1d1d, 0 10px 20px rgba(0,0,0,0.4);
+            transition: all 0.1s ease;
+            cursor: pointer;
+        }
+
+        .arcade-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+            box-shadow: 0 8px 0 #7f1d1d, 0 12px 24px rgba(0,0,0,0.5);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #7f1d1d, 0 4px 8px rgba(0,0,0,0.4);
+        }
+
+        .arcade-btn-blue {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            border: 3px solid #ffffff;
+            box-shadow: 0 5px 0 #1e3a8a, 0 8px 15px rgba(0,0,0,0.3);
+        }
+
+        .arcade-btn-blue:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #1e3a8a;
+        }
+
+        /* Touch controls for mobile/tablet */
+        .touch-pad {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            touch-action: manipulation;
+        }
+        .touch-pad:active, .touch-pad.active {
+            background: rgba(239, 68, 68, 0.8);
+            transform: scale(0.93);
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .floating {
+            animation: float 2.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4">
+
+    <!-- Top Header / HUD Bar -->
+    <div class="w-full max-w-[1100px] flex flex-wrap items-center justify-between gap-2 mb-2 px-3 py-2 bg-slate-900/90 border-2 border-slate-700 rounded-xl text-white shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-red-600 border-2 border-yellow-300 flex items-center justify-center font-bold text-sm shadow">
+                🕷️
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Score</div>
+                <div id="hud-score" class="retro-font text-xs sm:text-sm text-yellow-400">000000</div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4 sm:gap-6">
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Coins</div>
+                <div id="hud-coins" class="retro-font text-xs sm:text-sm text-amber-300">🪙 00</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">World</div>
+                <div id="hud-level" class="retro-font text-xs sm:text-sm text-sky-400">NYC 1-1</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider">Lives</div>
+                <div id="hud-lives" class="retro-font text-xs sm:text-sm text-red-400">❤️❤️❤️</div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button id="btn-mute" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Toggle Sound">
+                🔊 SFX
+            </button>
+            <button id="btn-restart-top" class="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-600 border border-red-400 text-xs font-bold transition">
+                ↻ Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start Screen Overlay -->
+        <div id="screen-start" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
+            <div class="floating mb-2 inline-block px-4 py-1 rounded-full bg-blue-600/40 border border-blue-400 text-blue-200 text-xs sm:text-sm font-bold tracking-widest uppercase">
+                Mushroom Kingdom × New York City
+            </div>
+            <h1 class="retro-font text-2xl sm:text-4xl md:text-5xl text-transparent bg-clip-text bg-gradient-to-b from-red-500 via-red-600 to-blue-600 drop-shadow-[0_4px_0_rgba(255,255,255,0.9)] mb-3 leading-tight">
+                SPIDER-MARIO
+            </h1>
+            <p class="text-slate-200 text-sm sm:text-base max-w-lg mb-5">
+                Swing across NYC skyscrapers, stomp Symbiote-Goombas, smash Question Blocks, and reach the Daily Bugle Flagpole!
+            </p>
+
+            <!-- Arrow Key Controls Showcase -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-2xl w-full mb-6 text-left">
+                <div class="bg-slate-900/90 border border-slate-700 p-3 rounded-xl flex items-center gap-3">
+                    <div class="flex gap-1 shrink-0">
+                        <kbd class="px-2.5 py-1.5 bg-slate-800 border-b-4 border-slate-600 rounded text-white font-bold text-xs">◀</kbd>
+                        <kbd class="px-2.5 py-1.5 bg-slate-800 border-b-4 border-slate-600 rounded text-white font-bold text-xs">▶</kbd>
+                    </div>
+                    <div>
+                        <div class="text-white font-bold text-xs sm:text-sm">Run & Swing</div>
+                        <div class="text-slate-400 text-[11px]">Move or pump web momentum</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-red-500/60 p-3 rounded-xl flex items-center gap-3">
+                    <kbd class="px-3 py-1.5 bg-red-600 border-b-4 border-red-800 rounded text-white font-bold text-xs shrink-0">▲</kbd>
+                    <div>
+                        <div class="text-yellow-300 font-bold text-xs sm:text-sm">Jump & Shoot Web</div>
+                        <div class="text-slate-300 text-[11px]">Press in mid-air to attach web & swing!</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-700 p-3 rounded-xl flex items-center gap-3">
+                    <kbd class="px-3 py-1.5 bg-slate-800 border-b-4 border-slate-600 rounded text-white font-bold text-xs shrink-0">▼</kbd>
+                    <div>
+                        <div class="text-white font-bold text-xs sm:text-sm">Release / Fast-Fall</div>
+                        <div class="text-slate-400 text-[11px]">Detach web or ground-drop</div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-start" class="arcade-btn retro-font text-white text-sm sm:text-lg px-8 py-4 rounded-2xl tracking-wider">
+                START ADVENTURE
+            </button>
+            <div class="mt-3 text-slate-400 text-xs">
+                100% playable with <span class="text-white font-bold">Arrow Keys</span> (Spacebar also shoots web)
+            </div>
+        </div>
+
+        <!-- Level Clear / Game Over Overlay -->
+        <div id="screen-end" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
+            <div id="end-badge" class="mb-2 px-4 py-1 rounded-full bg-yellow-500/20 border border-yellow-400 text-yellow-300 text-xs font-bold uppercase tracking-widest">
+                STAGE COMPLETE
+            </div>
+            <h2 id="end-title" class="retro-font text-2xl sm:text-4xl text-white mb-3">
+                DAILY BUGLE REACHED!
+            </h2>
+            <p id="end-subtitle" class="text-slate-300 text-sm sm:text-base max-w-md mb-6">
+                "It's-a me, your friendly neighborhood Spider-Mario!"
+            </p>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl px-6 py-4 mb-6 flex gap-6">
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase">Final Score</div>
+                    <div id="end-score" class="retro-font text-lg text-yellow-400">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 uppercase">Stage</div>
+                    <div id="end-level" class="retro-font text-lg text-sky-400">1-1</div>
+                </div>
+            </div>
+            <button id="btn-next-action" class="arcade-btn retro-font text-white text-sm sm:text-base px-8 py-4 rounded-2xl">
+                NEXT STAGE ▶
+            </button>
+        </div>
+
+        <!-- On-Screen Touch Controls (Visible on touch devices / small viewports) -->
+        <div id="touch-controls" class="md:hidden absolute bottom-3 left-3 right-3 flex justify-between items-end pointer-events-none z-10">
+            <div class="flex gap-3 pointer-events-auto">
+                <button id="touch-left" class="touch-pad w-14 h-14 text-xl" aria-label="Left">◀</button>
+                <button id="touch-right" class="touch-pad w-14 h-14 text-xl" aria-label="Right">▶</button>
+            </div>
+            <div class="flex gap-3 pointer-events-auto">
+                <button id="touch-down" class="touch-pad w-12 h-12 text-lg" aria-label="Down">▼</button>
+                <button id="touch-up" class="touch-pad w-16 h-16 text-xl bg-red-600/70 border-yellow-300" aria-label="Jump and Web">🕸️▲</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Control Hint Bar -->
+    <div class="w-full max-w-[1100px] mt-2 flex flex-wrap items-center justify-between text-slate-400 text-xs px-2">
+        <div>
+            <span class="text-slate-200 font-semibold">Tip:</span> Jump (<span class="text-yellow-400 font-bold">▲</span>) near glowing <span class="text-cyan-300 font-bold">Web Rings</span> or ceilings, then press <span class="text-yellow-400 font-bold">▲</span> again in mid-air to swing!
+        </div>
+        <div class="hidden sm:block">
+            Stomp <span class="text-purple-400 font-bold">Symbiote-Goombas</span> from above for bonus combo points!
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SPIDER-MARIO: WEB-SWINGING HERO
+         * Complete 2D Platformer & Pendulum Web-Swinging Engine
+         * Playable 100% with Keyboard Arrow Keys (plus Spacebar & Touch support)
+         */
+
+        // ==========================================
+        // 1. WEB AUDIO SYNTHESIZER (Retro SFX)
+        // ==========================================
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, endFreq, duration, type = 'square', volume = 0.15) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (endFreq !== freq) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    // Ignore audio context restrictions before user interaction
+                }
+            }
+
+            jump() {
+                this.playTone(220, 580, 0.18, 'square', 0.12);
+            }
+
+            doubleJump() {
+                this.playTone(340, 760, 0.16, 'triangle', 0.15);
+            }
+
+            webShoot() {
+                // Thwip sound: rapid noise + pitch sweep
+                this.playTone(950, 240, 0.14, 'sawtooth', 0.14);
+                setTimeout(() => this.playTone(600, 1200, 0.08, 'sine', 0.1), 40);
+            }
+
+            coin() {
+                this.playTone(987.77, 987.77, 0.07, 'square', 0.12); // B5
+                setTimeout(() => this.playTone(1318.51, 1318.51, 0.22, 'square', 0.12), 65); // E6
+            }
+
+            stomp() {
+                this.playTone(180, 70, 0.12, 'square', 0.18);
+                setTimeout(() => this.playTone(300, 520, 0.1, 'triangle', 0.12), 50);
+            }
+
+            blockHit() {
+                this.playTone(160, 90, 0.1, 'triangle', 0.18);
+            }
+
+            powerup() {
+                const notes = [330, 392, 659, 523, 587, 784];
+                notes.forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, n, 0.09, 'square', 0.12), idx * 65);
+                });
+            }
+
+            hurt() {
+                this.playTone(320, 95, 0.35, 'sawtooth', 0.18);
+            }
+
+            win() {
+                const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                const times = [0, 110, 220, 330, 500, 640];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playTone(n, n, 0.2, 'square', 0.14), times[i]);
+                });
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        // ==========================================
+        // 2. CANVAS & GAME STATE SETUP
+        // ==========================================
+        const container = document.getElementById('game-container');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Logical viewport height is normalized around 600px for consistent platforming physics
+        const LOGICAL_HEIGHT = 600;
+        let logicalWidth = 1000;
+        let renderScale = 1;
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            renderScale = canvas.height / LOGICAL_HEIGHT;
+            logicalWidth = canvas.width / renderScale;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Input tracking
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            down: false
+        };
+        let upJustPressed = false;
+        let downJustPressed = false;
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                if (!keys.down) downJustPressed = true;
+                keys.down = true;
+            }
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+                if (!keys.up) upJustPressed = true;
+                keys.up = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = false;
+        });
+
+        // Touch controls binding
+        function bindTouch(id, keyName, triggerJustPressed = false) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const start = (e) => {
+                e.preventDefault();
+                el.classList.add('active');
+                if (triggerJustPressed && !keys[keyName]) {
+                    if (keyName === 'up') upJustPressed = true;
+                    if (keyName === 'down') downJustPressed = true;
+                }
+                keys[keyName] = true;
+            };
+            const end = (e) => {
+                e.preventDefault();
+                el.classList.remove('active');
+                keys[keyName] = false;
+            };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end, { passive: false });
+            el.addEventListener('mousedown', start);
+            el.addEventListener('mouseup', end);
+            el.addEventListener('mouseleave', end);
+        }
+        bindTouch('touch-left', 'left');
+        bindTouch('touch-right', 'right');
+        bindTouch('touch-up', 'up', true);
+        bindTouch('touch-down', 'down', true);
+
+        // ==========================================
+        // 3. GAME CONSTANTS & ENTITIES
+        // ==========================================
+        const GRAVITY = 0.58;
+        const MAX_FALL_SPEED = 15;
+        const MOVE_ACCEL = 0.72;
+        const MAX_RUN_SPEED = 6.4;
+        const JUMP_FORCE = -12.6;
+        const DOUBLE_JUMP_FORCE = -11.0;
+
+        let gameState = 'START'; // START, PLAYING, LEVEL_CLEAR, GAME_OVER
+        let currentStage = 1;
+        let score = 0;
+        let coins = 0;
+        let lives = 3;
+        let cameraX = 0;
+        let screenShake = 0;
+        let frameCount = 0;
+
+        // Level Objects
+        let platforms = [];
+        let webAnchors = [];
+        let collectibles = [];
+        let enemies = [];
+        let particles = [];
+        let floatingTexts = [];
+        let skylineBuildings = [];
+        let clouds = [];
+        let goalFlag = null;
+
+        // Player Object: Spider-Mario
+        const player = {
+            x: 100,
+            y: 350,
+            w: 34,
+            h: 44,
+            vx: 0,
+            vy: 0,
+            facing: 1,
+            grounded: false,
+            crouching: false,
+            canDoubleJump: true,
+            invulnTimer: 0,
+            starTimer: 0,
+            combo: 0,
+            runFrame: 0,
+            // Web-swinging state
+            swinging: false,
+            anchor: null,
+            ropeLength: 0,
+            webCooldown: 0
+        };
+
+        // ==========================================
+        // 4. PROCEDURAL & HAND-CRAFTED LEVEL BUILDER
+        // ==========================================
+        function generateBackground() {
+            skylineBuildings = [];
+            clouds = [];
+            const levelLength = 5200 + currentStage * 800;
+
+            // Parallax NYC skyscrapers + Mushroom hills
+            let bx = -100;
+            const buildingColors = ['#1e293b', '#334155', '#1e3a5f', '#273549'];
+            while (bx < levelLength + 1000) {
+                const bw = 90 + Math.random() * 110;
+                const bh = 160 + Math.random() * 270;
+                skylineBuildings.push({
+                    x: bx,
+                    w: bw,
+                    h: bh,
+                    color: buildingColors[Math.floor(Math.random() * buildingColors.length)],
+                    spire: Math.random() > 0.65,
+                    windowsSeed: Math.floor(Math.random() * 100)
+                });
+                bx += bw + 12 + Math.random() * 35;
+            }
+
+            for (let i = 0; i < 28; i++) {
+                clouds.push({
+                    x: i * 260 + Math.random() * 120,
+                    y: 45 + Math.random() * 130,
+                    scale: 0.7 + Math.random() * 0.6,
+                    speed: 0.15 + Math.random() * 0.2
+                });
+            }
+        }
+
+        function buildLevel(stage) {
+            platforms = [];
+            webAnchors = [];
+            collectibles = [];
+            enemies = [];
+            particles = [];
+            floatingTexts = [];
+            cameraX = 0;
+
+            // Reset player
+            player.x = 110;
+            player.y = 380;
+            player.vx = 0;
+            player.vy = 0;
+            player.facing = 1;
+            player.grounded = false;
+            player.swinging = false;
+            player.anchor = null;
+            player.canDoubleJump = true;
+            player.invulnTimer = 60;
+            player.combo = 0;
+
+            generateBackground();
+
+            const groundY = 515;
+
+            // Helper functions to place entities cleanly
+            const addGround = (x, w, style = 'rooftop') => {
+                platforms.push({ x, y: groundY, w, h: 120, type: style });
+            };
+            const addBlock = (x, y, type = 'brick', content = 'coin', hit = false) => {
+                platforms.push({ x, y, w: 38, h: 38, type, content, hit, bumpY: 0 });
+            };
+            const addPipe = (x, h, hasPiranha = false) => {
+                const py = groundY - h;
+                platforms.push({ x, y: py, w: 58, h, type: 'pipe' });
+                if (hasPiranha) {
+                    enemies.push({
+                        type: 'piranha',
+                        x: x + 13,
+                        y: py,
+                        baseY: py,
+                        w: 32,
+                        h: 38,
+                        timer: Math.random() * 120,
+                        alive: true
+                    });
+                }
+            };
+            const addAnchor = (x, y, label = 'ring') => {
+                webAnchors.push({ x, y, radius: 14, label, pulse: Math.random() * Math.PI * 2 });
+            };
+            const addCoinArc = (startX, y, count, arcHeight = 40) => {
+                for (let i = 0; i < count; i++) {
+                    const t = count > 1 ? i / (count - 1) : 0.5;
+                    const cy = y - Math.sin(t * Math.PI) * arcHeight;
+                    collectibles.push({
+                        x: startX + i * 38,
+                        y: cy,
+                        r: 12,
+                        type: i === Math.floor(count / 2) && count >= 5 ? 'spider_coin' : 'coin',
+                        collected: false,
+                        bob: i * 0.5
+                    });
+                }
+            };
+            const addGoomba = (x, y, patrolLeft, patrolRight) => {
+                enemies.push({
+                    type: 'goomba',
+                    x,
+                    y,
+                    w: 34,
+                    h: 32,
+                    vx: -1.4 - stage * 0.25,
+                    vy: 0,
+                    minX: patrolLeft,
+                    maxX: patrolRight,
+                    alive: true,
+                    squishTimer: 0
+                });
+            };
+
+            // --- SECTION 1: Starting Rooftop & Web Swing Intro ---
+            addGround(0, 780, 'rooftop');
+            addBlock(280, 380, 'brick', 'coin');
+            addBlock(318, 380, 'question', 'coin');
+            addBlock(356, 380, 'brick', 'coin');
+            addBlock(394, 380, 'question', 'star');
+            addBlock(432, 380, 'brick', 'coin');
+
+            addGoomba(520, groundY - 32, 320, 730);
+            addPipe(670, 75, false);
+
+            // First Web-Swinging Gap!
+            addAnchor(940, 150, 'streetlight');
+            addCoinArc(860, 330, 5, 65);
+
+            // --- SECTION 2: Mid-town Brick Plaza ---
+            addGround(1120, 860, 'brick_ground');
+            addGoomba(1340, groundY - 32, 1140, 1520);
+            addGoomba(1480, groundY - 32, 1140, 1520);
+
+            addBlock(1360, 375, 'question', 'coin');
+            addBlock(1540, 375, 'brick', 'coin');
+            addBlock(1578, 375, 'question', 'coin');
+            addBlock(1616, 375, 'brick', 'coin');
+
+            // High Web Anchor above bricks for bonus coins
+            addAnchor(1580, 135, 'ring');
+            addCoinArc(1480, 250, 5, 50);
+
+            addPipe(1820, 95, stage >= 1);
+
+            // --- SECTION 3: Twin Skyscraper Web-Swing Chasm ---
+            addAnchor(2140, 140, 'ring');
+            addCoinArc(2060, 320, 4, 55);
+
+            // Floating mid-chasm platform
+            platforms.push({ x: 2330, y: 420, w: 160, h: 28, type: 'girder' });
+            addBlock(2390, 290, 'question', 'star');
+
+            addAnchor(2630, 130, 'streetlight');
+            addCoinArc(2550, 310, 5, 65);
+
+            // --- SECTION 4: Symbiote Alley & Bullet Bills ---
+            const sec4Start = 2820;
+            addGround(sec4Start, 1050, 'rooftop');
+
+            addGoomba(sec4Start + 220, groundY - 32, sec4Start + 40, sec4Start + 460);
+            addGoomba(sec4Start + 380, groundY - 32, sec4Start + 40, sec4Start + 460);
+
+            addPipe(sec4Start + 500, 85, true);
+
+            // Elevated girder bridge
+            platforms.push({ x: sec4Start + 620, y: 365, w: 220, h: 24, type: 'girder' });
+            addCoinArc(sec4Start + 640, 325, 5, 25);
+            addGoomba(sec4Start + 720, 365 - 32, sec4Start + 620, sec4Start + 805);
+
+            addAnchor(sec4Start + 740, 145, 'ring');
+
+            // Bullet Bill Spawner Enemy
+            enemies.push({
+                type: 'bullet',
+                x: sec4Start + 1020,
+                y: 435,
+                startX: sec4Start + 1020,
+                w: 36,
+                h: 26,
+                vx: -4.4 - stage * 0.4,
+                alive: true
+            });
+
+            // --- SECTION 5: Final Web-Swing Gauntlet to Daily Bugle ---
+            const sec5Start = 4030;
+            addAnchor(sec5Start + 40, 145, 'ring');
+            addCoinArc(sec5Start - 30, 320, 4, 55);
+
+            platforms.push({ x: sec5Start + 240, y: 440, w: 150, h: 26, type: 'girder' });
+            addAnchor(sec5Start + 490, 135, 'streetlight');
+            addCoinArc(sec5Start + 410, 310, 5, 65);
+
+            // Final Victory Rooftop
+            const finalX = sec5Start + 680;
+            addGround(finalX, 750, 'rooftop');
+
+            // Staircase blocks before flagpole
+            for (let step = 0; step < 4; step++) {
+                for (let h = 0; h <= step; h++) {
+                    addBlock(finalX + 120 + step * 38, groundY - 38 - h * 38, 'steel', null, true);
+                }
+            }
+
+            // Daily Bugle Flagpole Goal
+            goalFlag = {
+                x: finalX + 410,
+                y: groundY - 290,
+                w: 14,
+                h: 290,
+                flagY: groundY - 270,
+                reached: false
+            };
+        }
+
+        // ==========================================
+        // 5. WEB-SWINGING & PLATFORMING PHYSICS
+        // ==========================================
+        function findBestWebAnchor() {
+            // Look for overhead web anchors OR high platforms/ceilings ahead & above the player
+            const px = player.x + player.w / 2;
+            const py = player.y + 10;
+            let bestAnchor = null;
+            let bestScore = Infinity;
+
+            // 1. Check dedicated Web Anchors (Streetlights & Spider-Rings)
+            for (const a of webAnchors) {
+                const dx = a.x - px;
+                const dy = a.y - py;
+                const dist = Math.hypot(dx, dy);
+
+                // Must be above player and within generous web-shoot range
+                if (dy < -25 && dist < 360 && dx * player.facing > -110) {
+                    const directionalBias = Math.abs(dx - player.facing * 95);
+                    const score = dist + directionalBias * 0.6;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestAnchor = { x: a.x, y: a.y, isRing: true };
+                    }
+                }
+            }
+
+            // 2. Fallback: Allow web-zipping onto the underside/edges of floating platforms or blocks!
+            if (!bestAnchor) {
+                for (const p of platforms) {
+                    if (p.y < py - 45 && p.y > 40) {
+                        const attachX = Math.max(p.x + 12, Math.min(p.x + p.w - 12, px + player.facing * 95));
+                        const attachY = p.y + p.h;
+                        const dx = attachX - px;
+                        const dy = attachY - py;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 330 && dx * player.facing > -60) {
+                            if (dist < bestScore) {
+                                bestScore = dist;
+                                bestAnchor = { x: attachX, y: attachY, isRing: false };
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Sky-hook fallback when airborne high over a chasm so Arrow-Up ALWAYS feels responsive!
+            if (!bestAnchor && !player.grounded && py > 180) {
+                bestAnchor = {
+                    x: px + player.facing * 115,
+                    y: Math.max(75, py - 210),
+                    isRing: false,
+                    skyWeb: true
+                };
+            }
+
+            return bestAnchor;
+        }
+
+        function startWebSwing() {
+            if (player.webCooldown > 0) return false;
+            const target = findBestWebAnchor();
+            if (!target) return false;
+
+            player.swinging = true;
+            player.anchor = target;
+            const px = player.x + player.w / 2;
+            const py = player.y + 12;
+            player.ropeLength = Math.max(75, Math.min(280, Math.hypot(target.x - px, target.y - py)));
+
+            // Give a slight forward boost when latching on
+            if (Math.abs(player.vx) < 3.5) {
+                player.vx += player.facing * 2.5;
+            }
+            sfx.webShoot();
+            spawnParticles(target.x, target.y, '#ffffff', 8);
+            return true;
+        }
+
+        function releaseWebSwing(jumpBoost = true) {
+            if (!player.swinging) return;
+            player.swinging = false;
+            player.anchor = null;
+            player.webCooldown = 10;
+            if (jumpBoost) {
+                // Launch arc out of swing!
+                player.vy = Math.min(player.vy - 4.5, -9.8);
+                player.vx *= 1.15;
+                sfx.jump();
+                spawnParticles(player.x + player.w / 2, player.y + player.h, '#e2e8f0', 6);
+            }
+        }
+
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.5 + Math.random() * 4;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    life: 22 + Math.random() * 14,
+                    maxLife: 36,
+                    color,
+                    size: 3 + Math.random() * 3.5
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#fde047') {
+            floatingTexts.push({ x, y, text, color, life: 45 });
+        }
+
+        function updatePlayer() {
+            if (player.invulnTimer > 0) player.invulnTimer--;
+            if (player.starTimer > 0) player.starTimer--;
+            if (player.webCooldown > 0) player.webCooldown--;
+
+            // Horizontal directional input
+            if (keys.left) {
+                player.facing = -1;
+            } else if (keys.right) {
+                player.facing = 1;
+            }
+
+            // Down key: release web immediately or crouch/fast-fall
+            if (keys.down) {
+                if (player.swinging) {
+                    releaseWebSwing(false);
+                }
+                if (player.grounded) {
+                    player.crouching = true;
+                } else {
+                    player.vy = Math.min(MAX_FALL_SPEED, player.vy + 0.85);
+                }
+            } else {
+                player.crouching = false;
+            }
+
+            // Up Arrow Key Logic:
+            // 1) On ground -> Normal Jump
+            // 2) Currently swinging -> Release web with heroic upward-forward launch!
+            // 3) Airborne -> Shoot Web to swing! (Or double jump if web on cooldown)
+            if (upJustPressed) {
+                if (player.grounded) {
+                    player.vy = JUMP_FORCE;
+                    player.grounded = false;
+                    player.canDoubleJump = true;
+                    player.combo = 0;
+                    sfx.jump();
+                    spawnParticles(player.x + player.w / 2, player.y + player.h, '#ffffff', 5);
+                } else if (player.swinging) {
+                    releaseWebSwing(true);
+                } else {
+                    const latched = startWebSwing();
+                    if (!latched && player.canDoubleJump) {
+                        player.vy = DOUBLE_JUMP_FORCE;
+                        player.canDoubleJump = false;
+                        sfx.doubleJump();
+                        spawnParticles(player.x + player.w / 2, player.y + player.h, '#38bdf8', 7);
+                    }
+                }
+            }
+
+            // --- SWINGING PENDULUM PHYSICS vs STANDARD PLATFORMING ---
+            if (player.swinging && player.anchor) {
+                // Pump swing momentum with Left/Right Arrow keys
+                if (keys.left) player.vx -= 0.42;
+                if (keys.right) player.vx += 0.42;
+
+                // Gravity pulls downward
+                player.vy += GRAVITY * 0.92;
+
+                // Air drag
+                player.vx *= 0.994;
+                player.vy *= 0.994;
+
+                // Predict next position
+                let nextX = player.x + player.vx;
+                let nextY = player.y + player.vy;
+
+                const centerX = nextX + player.w / 2;
+                const centerY = nextY + 12;
+                const dx = centerX - player.anchor.x;
+                const dy = centerY - player.anchor.y;
+                const dist = Math.hypot(dx, dy);
+
+                // Constrain to rope radius (pendulum tension)
+                if (dist > player.ropeLength) {
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+
+                    // Snap to rope circle
+                    const constrainedX = player.anchor.x + nx * player.ropeLength - player.w / 2;
+                    const constrainedY = player.anchor.y + ny * player.ropeLength - 12;
+
+                    // Remove radial velocity outward, preserving tangential swing velocity!
+                    const radialVel = player.vx * nx + player.vy * ny;
+                    if (radialVel > 0) {
+                        player.vx -= radialVel * nx;
+                        player.vy -= radialVel * ny;
+                    }
+
+                    player.x = constrainedX;
+                    player.y = constrainedY;
+                } else {
+                    player.x = nextX;
+                    player.y = nextY;
+                }
+
+                // Auto-release if player swings higher than the anchor point
+                if (player.y + 12 < player.anchor.y - 15) {
+                    releaseWebSwing(true);
+                }
+            } else {
+                // Standard Horizontal Movement
+                const speedCap = player.starTimer > 0 ? MAX_RUN_SPEED * 1.25 : MAX_RUN_SPEED;
+                if (keys.left && !player.crouching) {
+                    player.vx = Math.max(-speedCap, player.vx - MOVE_ACCEL);
+                } else if (keys.right && !player.crouching) {
+                    player.vx = Math.min(speedCap, player.vx + MOVE_ACCEL);
+                } else {
+                    player.vx *= player.grounded ? 0.78 : 0.94;
+                    if (Math.abs(player.vx) < 0.15) player.vx = 0;
+                }
+
+                // Gravity
+                player.vy = Math.min(MAX_FALL_SPEED, player.vy + GRAVITY);
+
+                // Integrate & Collide X
+                player.x += player.vx;
+                if (player.x < 10) {
+                    player.x = 10;
+                    player.vx = 0;
+                }
+                resolvePlatformCollisionsX();
+
+                // Integrate & Collide Y
+                player.grounded = false;
+                player.y += player.vy;
+                resolvePlatformCollisionsY();
+            }
+
+            // Animation cycle
+            if (player.grounded && Math.abs(player.vx) > 0.4) {
+                player.runFrame += Math.abs(player.vx) * 0.045;
+            } else {
+                player.runFrame = 0;
+            }
+
+            // Pitfall check
+            if (player.y > LOGICAL_HEIGHT + 80) {
+                damagePlayer(true);
+            }
+        }
+
+        function rectOverlap(a, b) {
+            return a.x < b.x + b.w &&
+                   a.x + a.w > b.x &&
+                   a.y < b.y + b.h &&
+                   a.y + a.h > b.y;
+        }
+
+        function resolvePlatformCollisionsX() {
+            for (const p of platforms) {
+                if (rectOverlap(player, p)) {
+                    if (player.vx > 0) {
+                        player.x = p.x - player.w;
+                        player.vx = 0;
+                    } else if (player.vx < 0) {
+                        player.x = p.x + p.w;
+                        player.vx = 0;
+                    }
+                }
+            }
+        }
+
+        function resolvePlatformCollisionsY() {
+            for (const p of platforms) {
+                if (rectOverlap(player, p)) {
+                    if (player.vy > 0) {
+                        // Landed on top
+                        player.y = p.y - player.h;
+                        player.vy = 0;
+                        player.grounded = true;
+                        player.canDoubleJump = true;
+                        player.combo = 0;
+                    } else if (player.vy < 0) {
+                        // Headbonk underneath block!
+                        player.y = p.y + p.h;
+                        player.vy = 2;
+                        if (player.swinging) releaseWebSwing(false);
+                        handleBlockHit(p);
+                    }
+                }
+            }
+        }
+
+        function handleBlockHit(block) {
+            if (block.type !== 'brick' && block.type !== 'question') return;
+            block.bumpY = -10;
+
+            if (!block.hit) {
+                if (block.type === 'question') {
+                    block.hit = true;
+                    if (block.content === 'star') {
+                        player.starTimer = 420; // 7 seconds of Star-Spider power!
+                        score += 500;
+                        sfx.powerup();
+                        spawnParticles(block.x + 19, block.y - 10, '#facc15', 16);
+                        addFloatingText(block.x, block.y - 20, 'SPIDER-STAR! +500', '#fef08a');
+                    } else {
+                        coins++;
+                        score += 100;
+                        sfx.coin();
+                        spawnParticles(block.x + 19, block.y - 12, '#fbbf24', 10);
+                        addFloatingText(block.x + 6, block.y - 18, '+100', '#fde047');
+                    }
+                } else if (block.type === 'brick') {
+                    // Brick gives a coin and shatters particles
+                    coins++;
+                    score += 50;
+                    sfx.blockHit();
+                    spawnParticles(block.x + 19, block.y + 19, '#ea580c', 8);
+                    addFloatingText(block.x + 6, block.y - 15, '+50', '#fdba74');
+                }
+            } else {
+                sfx.blockHit();
+            }
+            updateHUD();
+        }
+
+        function damagePlayer(fellInPit = false) {
+            if (!fellInPit && (player.invulnTimer > 0 || player.starTimer > 0)) return;
+
+            sfx.hurt();
+            screenShake = 14;
+            lives--;
+            player.swinging = false;
+            player.anchor = null;
+            updateHUD();
+
+            if (lives <= 0) {
+                gameState = 'GAME_OVER';
+                showEndScreen(false);
+            } else if (fellInPit) {
+                // Respawn safely on nearest solid ground behind fall point
+                let safeX = 110;
+                for (const p of platforms) {
+                    if (p.w >= 140 && p.x < player.x - 60) {
+                        safeX = p.x + 40;
+                    }
+                }
+                player.x = safeX;
+                player.y = 220;
+                player.vx = 0;
+                player.vy = 0;
+                player.invulnTimer = 110;
+                addFloatingText(player.x, player.y, 'WEB SAVE!', '#38bdf8');
+            } else {
+                player.invulnTimer = 110;
+                player.vy = -8;
+                player.vx = -player.facing * 4;
+                spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ef4444', 14);
+            }
+        }
+
+        // ==========================================
+        // 6. UPDATE WORLD ENTITIES
+        // ==========================================
+        function updateWorld() {
+            frameCount++;
+            if (screenShake > 0) screenShake--;
+
+            // Update block bump animations
+            for (const p of platforms) {
+                if (p.bumpY && p.bumpY < 0) {
+                    p.bumpY += 1.5;
+                    if (p.bumpY > 0) p.bumpY = 0;
+                }
+            }
+
+            // Collectibles
+            for (const c of collectibles) {
+                if (c.collected) continue;
+                c.bob += 0.08;
+                const dist = Math.hypot((player.x + player.w / 2) - c.x, (player.y + player.h / 2) - c.y);
+                if (dist < player.w * 0.65 + c.r) {
+                    c.collected = true;
+                    sfx.coin();
+                    if (c.type === 'spider_coin') {
+                        coins += 5;
+                        score += 300;
+                        spawnParticles(c.x, c.y, '#38bdf8', 12);
+                        addFloatingText(c.x - 20, c.y - 10, 'WEB COIN +300!', '#38bdf8');
+                    } else {
+                        coins++;
+                        score += 100;
+                        spawnParticles(c.x, c.y, '#facc15', 7);
+                        addFloatingText(c.x - 10, c.y - 10, '+100', '#fde047');
+                    }
+                    if (coins >= 100) {
+                        coins -= 100;
+                        lives++;
+                        sfx.powerup();
+                        addFloatingText(player.x, player.y - 25, '1-UP!', '#4ade80');
+                    }
+                    updateHUD();
+                }
+            }
+
+            // Enemies
+            for (const e of enemies) {
+                if (!e.alive) {
+                    if (e.squishTimer > 0) e.squishTimer--;
+                    continue;
+                }
+
+                if (e.type === 'goomba') {
+                    e.x += e.vx;
+                    if (e.x <= e.minX) {
+                        e.x = e.minX;
+                        e.vx = Math.abs(e.vx);
+                    } else if (e.x + e.w >= e.maxX) {
+                        e.x = e.maxX - e.w;
+                        e.vx = -Math.abs(e.vx);
+                    }
+                } else if (e.type === 'piranha') {
+                    e.timer += 0.035;
+                    // Smoothly emerge and retreat into pipe
+                    const offset = Math.max(0, Math.sin(e.timer)) * 36;
+                    e.y = e.baseY - offset;
+                } else if (e.type === 'bullet') {
+                    e.x += e.vx;
+                    if (e.x < cameraX - 150) {
+                        e.x = Math.max(e.startX, cameraX + logicalWidth + 120);
+                    }
+                }
+
+                // Player vs Enemy Collision
+                if (rectOverlap(player, e)) {
+                    // Star power obliterates enemies on contact
+                    if (player.starTimer > 0) {
+                        e.alive = false;
+                        sfx.stomp();
+                        score += 250;
+                        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#a855f7', 14);
+                        addFloatingText(e.x, e.y - 10, 'STAR SMASH +250', '#facc15');
+                        updateHUD();
+                        continue;
+                    }
+
+                    // Stomp check: player falling from above onto Goomba or Bullet Bill
+                    const playerBottom = player.y + player.h;
+                    const stompThreshold = e.y + e.h * 0.55;
+                    if (e.type !== 'piranha' && player.vy > 0 && playerBottom <= stompThreshold + 12) {
+                        e.alive = false;
+                        e.squishTimer = 25;
+                        player.vy = -10.5;
+                        player.canDoubleJump = true;
+                        player.combo++;
+                        const pts = 150 * player.combo;
+                        score += pts;
+                        sfx.stomp();
+                        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#9333ea', 12);
+                        addFloatingText(e.x, e.y - 12, player.combo > 1 ? `${player.combo}x COMBO +${pts}` : `+${pts}`, '#e879f9');
+                        updateHUD();
+                    } else {
+                        damagePlayer(false);
+                    }
+                }
+            }
+
+            // Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.vy += 0.18;
+                pt.life--;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            // Floating score texts
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 1.1;
+                ft.life--;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // Goal Flagpole check
+            if (goalFlag && !goalFlag.reached) {
+                if (player.x + player.w >= goalFlag.x - 10 && player.y + player.h >= goalFlag.y) {
+                    goalFlag.reached = true;
+                    player.swinging = false;
+                    player.anchor = null;
+                    const heightBonus = Math.max(200, Math.floor((515 - player.y) * 4));
+                    score += heightBonus;
+                    sfx.win();
+                    spawnParticles(goalFlag.x, player.y, '#facc15', 25);
+                    addFloatingText(goalFlag.x - 40, player.y - 20, `GOAL BONUS +${heightBonus}!`, '#4ade80');
+                    updateHUD();
+                    gameState = 'LEVEL_CLEAR';
+                    setTimeout(() => showEndScreen(true), 850);
+                }
+            }
+
+            // Smooth look-ahead camera tracking
+            const targetCamX = player.x - logicalWidth * 0.32 + player.vx * 14;
+            cameraX += (Math.max(0, targetCamX) - cameraX) * 0.12;
+        }
+
+        // ==========================================
+        // 7. CUSTOM VECTOR/PIXEL ART RENDERER
+        // ==========================================
+        function drawBackground() {
+            // Vibrant Sunset-Sky NYC Gradient
+            const grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+            if (currentStage % 2 === 1) {
+                grad.addColorStop(0, '#0284c7');
+                grad.addColorStop(0.65, '#38bdf8');
+                grad.addColorStop(1, '#bae6fd');
+            } else {
+                // Dusk / Evening Skyline for Stage 2+
+                grad.addColorStop(0, '#1e1b4b');
+                grad.addColorStop(0.55, '#6d28d9');
+                grad.addColorStop(1, '#f97316');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, logicalWidth, LOGICAL_HEIGHT);
+
+            // Clouds (Parallax 0.2)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (const c of clouds) {
+                const cx = ((c.x - cameraX * 0.2) % (logicalWidth + 400));
+                const drawX = cx < -150 ? cx + logicalWidth + 400 : cx;
+                ctx.beginPath();
+                ctx.arc(drawX, c.y, 24 * c.scale, 0, Math.PI * 2);
+                ctx.arc(drawX + 22 * c.scale, c.y - 8 * c.scale, 28 * c.scale, 0, Math.PI * 2);
+                ctx.arc(drawX + 46 * c.scale, c.y, 22 * c.scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // NYC Skyscrapers (Parallax 0.35)
+            for (const b of skylineBuildings) {
+                const bx = b.x - cameraX * 0.35;
+                if (bx + b.w < -50 || bx > logicalWidth + 50) continue;
+                const by = LOGICAL_HEIGHT - b.h;
+
+                ctx.fillStyle = b.color;
+                ctx.fillRect(bx, by, b.w, b.h);
+
+                if (b.spire) {
+                    ctx.fillRect(bx + b.w * 0.46, by - 36, b.w * 0.08, 36);
+                }
+
+                // Lit skyscraper windows
+                ctx.fillStyle = currentStage % 2 === 1 ? 'rgba(254, 240, 138, 0.35)' : 'rgba(253, 224, 71, 0.75)';
+                for (let wy = by + 16; wy < LOGICAL_HEIGHT - 90; wy += 24) {
+                    for (let wx = bx + 12; wx < bx + b.w - 16; wx += 20) {
+                        if (((wx + wy + b.windowsSeed) % 5) !== 0) {
+                            ctx.fillRect(wx, wy, 9, 13);
+                        }
+                    }
+                }
+            }
+
+            // Mushroom Kingdom Iconic Green Hills (Parallax 0.55)
+            ctx.fillStyle = '#16a34a';
+            for (let i = 0; i < 14; i++) {
+                const hx = i * 520 - (cameraX * 0.55) % 520;
+                ctx.beginPath();
+                ctx.arc(hx + 120, LOGICAL_HEIGHT - 40, 110, Math.PI, 0);
+                ctx.fill();
+                // Hill spots
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.ellipse(hx + 95, LOGICAL_HEIGHT - 95, 12, 18, 0.2, 0, Math.PI * 2);
+                ctx.ellipse(hx + 145, LOGICAL_HEIGHT - 85, 10, 15, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#16a34a';
+            }
+        }
+
+        function drawPlatforms() {
+            for (const p of platforms) {
+                if (p.x + p.w < cameraX - 50 || p.x > cameraX + logicalWidth + 50) continue;
+                const py = p.y + (p.bumpY || 0);
+
+                if (p.type === 'rooftop' || p.type === 'brick_ground') {
+                    // Building rooftop concrete + brick base
+                    ctx.fillStyle = p.type === 'rooftop' ? '#475569' : '#9a3412';
+                    ctx.fillRect(p.x, py, p.w, p.h);
+
+                    // Top green grass / rooftop ledge trim
+                    ctx.fillStyle = p.type === 'rooftop' ? '#22c55e' : '#ea580c';
+                    ctx.fillRect(p.x, py, p.w, 12);
+
+                    // Subtle brick grid lines
+                    ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+                    ctx.lineWidth = 2;
+                    for (let gx = p.x; gx < p.x + p.w; gx += 38) {
+                        ctx.strokeRect(gx, py + 12, 38, 28);
+                    }
+                } else if (p.type === 'girder') {
+                    // NYC Red Steel I-Beam Girder
+                    ctx.fillStyle = '#dc2626';
+                    ctx.fillRect(p.x, py, p.w, p.h);
+                    ctx.fillStyle = '#991b1b';
+                    ctx.fillRect(p.x + 4, py + 6, p.w - 8, p.h - 12);
+                    // Rivets
+                    ctx.fillStyle = '#fca5a5';
+                    for (let rx = p.x + 10; rx < p.x + p.w - 8; rx += 24) {
+                        ctx.beginPath();
+                        ctx.arc(rx, py + p.h / 2, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                } else if (p.type === 'pipe') {
+                    // Classic Mario Warp Pipe
+                    ctx.fillStyle = '#16a34a';
+                    ctx.fillRect(p.x + 4, py + 20, p.w - 8, p.h - 20);
+                    // Pipe highlight
+                    ctx.fillStyle = '#4ade80';
+                    ctx.fillRect(p.x + 10, py + 20, 8, p.h - 20);
+                    // Pipe rim
+                    ctx.fillStyle = '#15803d';
+                    ctx.fillRect(p.x, py, p.w, 22);
+                    ctx.fillStyle = '#4ade80';
+                    ctx.fillRect(p.x + 6, py + 2, 10, 18);
+                    ctx.strokeStyle = '#052e16';
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeRect(p.x, py, p.w, 22);
+                    ctx.strokeRect(p.x + 4, py + 22, p.w - 8, p.h - 22);
+                } else if (p.type === 'brick' || p.type === 'question' || p.type === 'steel') {
+                    if (p.type === 'steel') {
+                        ctx.fillStyle = '#64748b';
+                    } else if (p.hit) {
+                        ctx.fillStyle = '#78716c';
+                    } else if (p.type === 'question') {
+                        ctx.fillStyle = '#f59e0b';
+                    } else {
+                        ctx.fillStyle = '#c2410c';
+                    }
+                    ctx.fillRect(p.x, py, p.w, p.h);
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeRect(p.x, py, p.w, p.h);
+
+                    if (p.type === 'question' && !p.hit) {
+                        ctx.fillStyle = '#fef08a';
+                        ctx.font = 'bold 20px "Press Start 2P", monospace';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('?', p.x + p.w / 2, py + 28);
+                    } else if (p.type === 'brick') {
+                        ctx.strokeStyle = '#431407';
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, py + p.h / 2);
+                        ctx.lineTo(p.x + p.w, py + p.h / 2);
+                        ctx.moveTo(p.x + p.w / 2, py);
+                        ctx.lineTo(p.x + p.w / 2, py + p.h / 2);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function drawWebAnchorsAndLine() {
+            // Highlight nearest reachable anchor when airborne so player knows they can press UP to swing!
+            const candidate = !player.grounded && !player.swinging ? findBestWebAnchor() : null;
+
+            for (const a of webAnchors) {
+                if (a.x < cameraX - 80 || a.x > cameraX + logicalWidth + 80) continue;
+                a.pulse += 0.08;
+                const isTarget = candidate && Math.hypot(candidate.x - a.x, candidate.y - a.y) < 5;
+
+                // Outer glowing web target ring
+                ctx.save();
+                ctx.strokeStyle = isTarget ? '#fef08a' : 'rgba(56, 189, 248, 0.8)';
+                ctx.lineWidth = isTarget ? 4 : 2.5;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.radius + Math.sin(a.pulse) * 3, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Inner spider-web emblem
+                ctx.fillStyle = isTarget ? '#ef4444' : '#0f172a';
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Draw subtle targeting reticle on candidate anchor
+            if (candidate && gameState === 'PLAYING') {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+                ctx.setLineDash([5, 5]);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(player.x + player.w / 2, player.y + 12);
+                ctx.lineTo(candidate.x, candidate.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Active Web Line!
+            if (player.swinging && player.anchor) {
+                const handX = player.x + player.w / 2 + player.facing * 8;
+                const handY = player.y + 12;
+
+                ctx.save();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3.5;
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.moveTo(handX, handY);
+                ctx.lineTo(player.anchor.x, player.anchor.y);
+                ctx.stroke();
+
+                // Web knot at anchor
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(player.anchor.x, player.anchor.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function drawCollectibles() {
+            for (const c of collectibles) {
+                if (c.collected) continue;
+                if (c.x < cameraX - 50 || c.x > cameraX + logicalWidth + 50) continue;
+                const cy = c.y + Math.sin(c.bob) * 4;
+
+                ctx.save();
+                if (c.type === 'spider_coin') {
+                    // Blue & Red Spider-Coin
+                    ctx.fillStyle = '#2563eb';
+                    ctx.beginPath();
+                    ctx.arc(c.x, cy, c.r + 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(c.x, cy, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Gold Coin
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.ellipse(c.x, cy, c.r * 0.85, c.r, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fef9c3';
+                    ctx.fillRect(c.x - 2, cy - 5, 4, 10);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawEnemies() {
+            for (const e of enemies) {
+                if (!e.alive && e.squishTimer <= 0) continue;
+                if (e.x + e.w < cameraX - 60 || e.x > cameraX + logicalWidth + 60) continue;
+
+                ctx.save();
+                if (e.type === 'goomba') {
+                    // Symbiote-Goomba (Venom Purple/Black Goomba with jagged eyes)
+                    const drawH = e.alive ? e.h : 12;
+                    const drawY = e.alive ? e.y : e.y + e.h - 12;
+
+                    // Mushroom cap
+                    ctx.fillStyle = '#3b0764';
+                    ctx.beginPath();
+                    ctx.ellipse(e.x + e.w / 2, drawY + drawH * 0.45, e.w * 0.52, drawH * 0.48, 0, Math.PI, 0);
+                    ctx.fill();
+
+                    // Symbiote white jagged eyes
+                    if (e.alive) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.moveTo(e.x + 7, drawY + 10);
+                        ctx.lineTo(e.x + 15, drawY + 15);
+                        ctx.lineTo(e.x + 7, drawY + 17);
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.moveTo(e.x + 27, drawY + 10);
+                        ctx.lineTo(e.x + 19, drawY + 15);
+                        ctx.lineTo(e.x + 27, drawY + 17);
+                        ctx.fill();
+
+                        // Feet
+                        const footOffset = Math.sin(frameCount * 0.2) * 3;
+                        ctx.fillStyle = '#09090b';
+                        ctx.fillRect(e.x + 4, drawY + drawH - 7 + footOffset, 10, 7);
+                        ctx.fillRect(e.x + 20, drawY + drawH - 7 - footOffset, 10, 7);
+                    }
+                } else if (e.type === 'piranha') {
+                    // Symbiote Piranha Plant
+                    ctx.fillStyle = '#16a34a';
+                    ctx.fillRect(e.x + 12, e.y + 18, 8, 26);
+                    ctx.fillStyle = '#7e22ce';
+                    ctx.beginPath();
+                    ctx.arc(e.x + 16, e.y + 14, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    // White teeth
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(e.x + 4, e.y + 14);
+                    ctx.lineTo(e.x + 16, e.y + 8);
+                    ctx.lineTo(e.x + 16, e.y + 20);
+                    ctx.fill();
+                } else if (e.type === 'bullet') {
+                    // Bullet Bill
+                    ctx.fillStyle = '#18181b';
+                    ctx.beginPath();
+                    ctx.arc(e.x + 12, e.y + e.h / 2, e.h / 2, Math.PI * 0.5, Math.PI * 1.5);
+                    ctx.fillRect(e.x + 12, e.y, e.w - 12, e.h);
+                    ctx.fill();
+                    // Angry eye
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(e.x + 9, e.y + 6, 7, 6);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(e.x + 9, e.y + 8, 3, 3);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawGoalFlagpole() {
+            if (!goalFlag) return;
+            const g = goalFlag;
+
+            // Pole
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(g.x, g.y, 8, g.h);
+            // Gold finial orb
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(g.x + 4, g.y, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Spider-Mario Banner Flag
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.moveTo(g.x + 8, g.flagY);
+            ctx.lineTo(g.x + 76, g.flagY + 20);
+            ctx.lineTo(g.x + 8, g.flagY + 40);
+            ctx.fill();
+
+            // Spider emblem on flag
+            ctx.fillStyle = '#1d4ed8';
+            ctx.beginPath();
+            ctx.arc(g.x + 30, g.flagY + 20, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Daily Bugle Signboard beside flagpole
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(g.x + 45, g.y + g.h - 95, 115, 95);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(g.x + 52, g.y + g.h - 86, 101, 24);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 9px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('DAILY BUGLE', g.x + 102, g.y + g.h - 70);
+        }
+
+        function drawSpiderMario() {
+            // Blink during invulnerability
+            if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) return;
+
+            ctx.save();
+            const cx = player.x + player.w / 2;
+            const cy = player.y + player.h / 2;
+            ctx.translate(cx, cy);
+
+            // Tilt body dynamically during web swing!
+            if (player.swinging && player.anchor) {
+                const angle = Math.atan2(player.anchor.y - cy, player.anchor.x - cx) + Math.PI / 2;
+                ctx.rotate(angle * 0.55);
+            } else if (!player.grounded) {
+                ctx.rotate(player.vx * 0.03);
+            }
+
+            if (player.crouching) {
+                ctx.scale(1.1, 0.72);
+                ctx.translate(0, 8);
+            }
+
+            // Star power rainbow aura
+            if (player.starTimer > 0) {
+                const hue = (frameCount * 15) % 360;
+                ctx.shadowColor = `hsl(${hue}, 100%, 55%)`;
+                ctx.shadowBlur = 18;
+            }
+
+            ctx.scale(player.facing, 1);
+
+            // 1. Spider-Man Blue Overalls / Suit Legs
+            const legSwing = player.grounded ? Math.sin(player.runFrame * 2) * 6 : 5;
+            ctx.fillStyle = '#1d4ed8'; // Royal Spider-Blue
+            ctx.fillRect(-11 + legSwing, 8, 9, 13);
+            ctx.fillRect(2 - legSwing, 8, 9, 13);
+
+            // Red Spider-Boots
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-12 + legSwing, 17, 11, 5);
+            ctx.fillRect(2 - legSwing, 17, 11, 5);
+
+            // 2. Torso: Red Spider-Suit + Blue Overalls Trim + Spider Emblem
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-12, -6, 24, 16);
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillRect(-10, 2, 20, 8);
+
+            // Black Spider Emblem on Chest
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.ellipse(2, 1, 3.5, 4.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3. Arms (One reaching up when web-swinging!)
+            ctx.fillStyle = '#dc2626';
+            if (player.swinging) {
+                ctx.save();
+                ctx.rotate(-0.9);
+                ctx.fillRect(4, -14, 7, 16);
+                ctx.restore();
+            } else {
+                ctx.fillRect(-4 - legSwing * 0.6, -4, 7, 12);
+            }
+
+            // 4. Head: Spider-Man Mask + Mario Mustache + Red Mario Cap!
+            // Mask base
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(0, -13, 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Webbing lines on mask
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, -22);
+            ctx.lineTo(0, -4);
+            ctx.moveTo(-9, -13);
+            ctx.lineTo(9, -13);
+            ctx.stroke();
+
+            // Big White Spider-Man Lens Eye (facing forward)
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#09090b';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(5, -14, 4.5, 3, -0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Mario Nose & Iconic Mustache!
+            ctx.fillStyle = '#fca5a5';
+            ctx.beginPath();
+            ctx.arc(10, -10, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#291509';
+            ctx.beginPath();
+            ctx.ellipse(7, -7, 5.5, 2.3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Iconic Red Mario Cap with Spider-Logo Badge
+            ctx.fillStyle = '#b91c1c';
+            ctx.beginPath();
+            ctx.arc(-1, -19, 10.5, Math.PI, 0);
+            ctx.fill();
+            // Cap brim
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-2, -20, 16, 4);
+            // White badge circle on cap
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(5, -22, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawParticlesAndText() {
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.font = 'bold 12px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            for (const ft of floatingTexts) {
+                ctx.globalAlpha = Math.min(1, ft.life / 20);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        // ==========================================
+        // 8. MAIN GAME LOOP & UI UPDATES
+        // ==========================================
+        const hudScore = document.getElementById('hud-score');
+        const hudCoins = document.getElementById('hud-coins');
+        const hudLevel = document.getElementById('hud-level');
+        const hudLives = document.getElementById('hud-lives');
+
+        function updateHUD() {
+            hudScore.textContent = String(score).padStart(6, '0');
+            hudCoins.textContent = `🪙 ${String(coins).padStart(2, '0')}`;
+            hudLevel.textContent = `NYC 1-${currentStage}`;
+            hudLives.textContent = lives > 0 ? '❤️'.repeat(Math.min(lives, 5)) : '💀';
+        }
+
+        const startScreen = document.getElementById('screen-start');
+        const endScreen = document.getElementById('screen-end');
+        const endBadge = document.getElementById('end-badge');
+        const endTitle = document.getElementById('end-title');
+        const endSubtitle = document.getElementById('end-subtitle');
+        const endScore = document.getElementById('end-score');
+        const endLevel = document.getElementById('end-level');
+        const btnNextAction = document.getElementById('btn-next-action');
+
+        function showEndScreen(isVictory) {
+            endScreen.classList.remove('hidden');
+            endScore.textContent = score;
+            endLevel.textContent = `1-${currentStage}`;
+
+            if (isVictory) {
+                endBadge.textContent = 'STAGE COMPLETE!';
+                endBadge.className = 'mb-2 px-4 py-1 rounded-full bg-yellow-500/20 border border-yellow-400 text-yellow-300 text-xs font-bold uppercase tracking-widest';
+                endTitle.textContent = 'DAILY BUGLE REACHED!';
+                endSubtitle.textContent = '"Wahoo! Great power comes-a with great web-swinging!"';
+                btnNextAction.textContent = `PLAY WORLD 1-${currentStage + 1} ▶`;
+            } else {
+                endBadge.textContent = 'OUT OF LIVES';
+                endBadge.className = 'mb-2 px-4 py-1 rounded-full bg-red-500/20 border border-red-400 text-red-300 text-xs font-bold uppercase tracking-widest';
+                endTitle.textContent = 'GAME OVER';
+                endSubtitle.textContent = 'The Symbiote-Goombas took over Midtown! Ready to swing back in?';
+                btnNextAction.textContent = 'TRY AGAIN ↻';
+            }
+        }
+
+        function startNewGame(stage = 1, keepStats = false) {
+            sfx.init();
+            currentStage = stage;
+            if (!keepStats) {
+                score = 0;
+                coins = 0;
+                lives = 3;
+            }
+            buildLevel(currentStage);
+            updateHUD();
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        document.getElementById('btn-start').addEventListener('click', () => startNewGame(1, false));
+        document.getElementById('btn-restart-top').addEventListener('click', () => startNewGame(1, false));
+        btnNextAction.addEventListener('click', () => {
+            if (gameState === 'LEVEL_CLEAR') {
+                startNewGame(currentStage + 1, true);
+            } else {
+                startNewGame(1, false);
+            }
+        });
+
+        const btnMute = document.getElementById('btn-mute');
+        btnMute.addEventListener('click', () => {
+            sfx.muted = !sfx.muted;
+            btnMute.textContent = sfx.muted ? '🔇 MUTE' : '🔊 SFX';
+        });
+
+        function gameLoop() {
+            ctx.save();
+            ctx.scale(renderScale, renderScale);
+
+            if (gameState === 'PLAYING') {
+                updatePlayer();
+                updateWorld();
+            } else if (gameState === 'START') {
+                // Gentle idle animation on title screen
+                frameCount++;
+                cameraX = Math.sin(frameCount * 0.005) * 120 + 120;
+            }
+
+            // Screen shake offset
+            const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+
+            drawBackground();
+
+            ctx.save();
+            ctx.translate(-cameraX + shakeX, shakeY);
+            drawPlatforms();
+            drawGoalFlagpole();
+            drawWebAnchorsAndLine();
+            drawCollectibles();
+            drawEnemies();
+            drawSpiderMario();
+            drawParticlesAndText();
+            ctx.restore();
+
+            ctx.restore();
+
+            // Clear single-frame edge triggers
+            upJustPressed = false;
+            downJustPressed = false;
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize preview level behind start screen on window load
+        window.onload = function () {
+            resizeCanvas();
+            buildLevel(1);
+            updateHUD();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
