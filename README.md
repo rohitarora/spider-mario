@@ -20,7 +20,7 @@ A browser-based 2D action platformer mashup combining classic *Super Mario* plat
 
 ## 🚀 Running Locally
 
-Open index.html directly in any modern web browser (Chrome, Firefox, Safari, Edge).
+Open spider_mario_web_swinging_hero.html directly in any modern web browser (Chrome, Firefox, Safari, Edge).
 
 ⚠️ Disclaimer
 This is a non-commercial, fan-made parody project created for educational and entertainment purposes. Mario is a trademark of Nintendo, and Spider-Man is a trademark of Marvel Entertainment.
